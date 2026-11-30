@@ -160,6 +160,30 @@ class OpenAICompatibleBackendTests(unittest.TestCase):
         self.assertIs(caught.exception.__cause__, error)
         self.assertTrue(response.closed)
 
+    def test_wraps_http_error_body_read_failures_and_closes_response(self) -> None:
+        for read_error in (
+            IncompleteRead(b"partial diagnostic", 10),
+            ConnectionResetError("synthetic connection reset"),
+            TimeoutError("synthetic read timeout"),
+        ):
+            with self.subTest(error=type(read_error).__name__):
+                response = BytesIO()
+                http_error = HTTPError(
+                    self.backend.models_url, 503, "Service Unavailable", None, response
+                )
+                with patch.object(response, "read", side_effect=read_error) as read, patch(
+                    "urllib.request.urlopen", side_effect=http_error
+                ):
+                    with self.assertRaisesRegex(
+                        BackendError, "backend HTTP 503: failed to read error response"
+                    ) as caught:
+                        self.backend.list_models()
+
+                    read.assert_called_once_with(1_000)
+
+                self.assertIs(caught.exception.__cause__, read_error)
+                self.assertTrue(response.closed)
+
     def test_validates_response_size_limit(self) -> None:
         for value in (True, 0, -1, 1.5):
             with self.subTest(value=value):

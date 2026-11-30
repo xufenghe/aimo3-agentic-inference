@@ -216,7 +216,12 @@ class OpenAICompatibleBackend:
                 parsed = json.loads(raw.decode("utf-8"))
         except urllib.error.HTTPError as exc:
             with exc:
-                detail = exc.read(1_000).decode("utf-8", errors="replace")
+                try:
+                    detail = exc.read(1_000).decode("utf-8", errors="replace")
+                except (OSError, HTTPException) as read_error:
+                    raise BackendError(
+                        f"backend HTTP {exc.code}: failed to read error response"
+                    ) from read_error
             raise BackendError(f"backend HTTP {exc.code}: {detail}") from exc
         except (OSError, HTTPException) as exc:
             raise BackendError(f"backend request failed: {exc}") from exc
