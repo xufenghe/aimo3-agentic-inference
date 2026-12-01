@@ -42,7 +42,8 @@ sent. Malformed library configuration therefore fails before worker threads or b
 - Tool calls are executed only when the finish reason is `tool_calls`, `stop`, or omitted.
   Interrupted, filtered, and unrecognized finish reasons stop the attempt without running tools.
 - Raw vote count outranks entropy-derived confidence.
-- Ties are deterministic.
+- Ties are deterministic; confidence weights use accurate summation so rounding does not
+  break equal-evidence ties when attempt completion order changes.
 - Tool failures remain local to an attempt.
 - An exception in one attempt does not terminate the solve.
 - Run telemetry excludes problem text and generated reasoning by default.

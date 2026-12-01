@@ -33,11 +33,15 @@ class InverseEntropyConsensus:
         for answer, entropies in grouped.items():
             finite = [value for value in entropies if math.isfinite(value) and value >= 0]
             weights = [1.0 / max(value, self.entropy_floor) for value in finite]
+            try:
+                confidence_weight = math.fsum(weights)
+            except OverflowError:
+                confidence_weight = math.inf
             candidates.append(
                 CandidateScore(
                     answer=answer,
                     votes=len(entropies),
-                    confidence_weight=sum(weights),
+                    confidence_weight=confidence_weight,
                     median_entropy=statistics.median(finite) if finite else math.inf,
                 )
             )

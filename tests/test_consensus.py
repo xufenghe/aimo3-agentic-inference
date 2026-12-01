@@ -66,18 +66,29 @@ class ConsensusTests(unittest.TestCase):
 
     def test_complete_tie_is_independent_of_attempt_order(self) -> None:
         attempts = [
-            AttemptResult(0, 42, 0.25),
-            AttemptResult(1, 42, 0.5),
-            AttemptResult(2, 7, 0.25),
-            AttemptResult(3, 7, 0.5),
+            AttemptResult(0, 42, 0.1),
+            AttemptResult(1, 42, 0.2),
+            AttemptResult(2, 42, 0.3),
+            AttemptResult(3, 7, 0.1),
+            AttemptResult(4, 7, 0.3),
+            AttemptResult(5, 7, 0.2),
         ]
         selector = InverseEntropyConsensus()
         expected = selector.rank(attempts)
         self.assertEqual([item.answer for item in expected], [7, 42])
+        self.assertEqual(expected[0].confidence_weight, expected[1].confidence_weight)
 
         for order in permutations(attempts):
             with self.subTest(order=[item.attempt_id for item in order]):
                 self.assertEqual(selector.rank(iter(order)), expected)
+
+    def test_overflowing_confidence_weight_remains_infinite(self) -> None:
+        selector = InverseEntropyConsensus(entropy_floor=1e-308)
+        ranked = selector.rank([AttemptResult(0, 42, 0.0), AttemptResult(1, 42, 0.0)])
+
+        self.assertEqual(ranked[0].answer, 42)
+        self.assertEqual(ranked[0].votes, 2)
+        self.assertEqual(ranked[0].confidence_weight, math.inf)
 
     def test_missing_answers_do_not_create_candidates(self) -> None:
         selector = InverseEntropyConsensus()
