@@ -119,7 +119,11 @@ class ToolAugmentedMathRunner:
                         stop_tool_loop = True
                         break
                     python_calls += 1
-                    output, ok = self._execute_tool_call(call, remaining=remaining)
+                    try:
+                        output, ok = self._execute_tool_call(call, remaining=remaining)
+                    except Exception:
+                        python_errors += 1
+                        raise
                     python_errors += int(not ok)
                     messages.append(
                         {

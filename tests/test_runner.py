@@ -160,6 +160,29 @@ class ToolAugmentedMathRunnerTests(unittest.TestCase):
         self.assertEqual(result.finish_reason, "stop")
         self.assertIsNone(result.error)
 
+    def test_counts_tool_executor_exceptions_as_python_errors(self) -> None:
+        backend = _ToolThenAnswerBackend()
+        tool = _RecordingPythonTool()
+        runner = ToolAugmentedMathRunner(
+            problem="What is 6 times 7?",
+            backend=backend,
+            config=MathRunnerConfig(model="test-model", max_tool_rounds=1),
+            python_tool=tool,
+        )
+
+        with patch.object(
+            tool, "run", side_effect=OSError("synthetic tool launch failed")
+        ) as execute:
+            result = runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+        execute.assert_called_once()
+        self.assertEqual(len(backend.messages), 1)
+        self.assertIsNone(result.answer)
+        self.assertEqual(result.python_calls, 1)
+        self.assertEqual(result.python_errors, 1)
+        self.assertEqual(result.finish_reason, "error")
+        self.assertEqual(result.error, "OSError: synthetic tool launch failed")
+
     def test_honors_preexisting_cancellation(self) -> None:
         event = Event()
         event.set()
