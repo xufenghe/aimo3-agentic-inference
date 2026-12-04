@@ -40,6 +40,17 @@ otherwise it is a two-element `[lower, upper]` interval. The built-in writer kee
 and leaves out prompts and chain-of-thought. Public result files should do the same when the problems
 are private or licensed.
 
+### Usage and timing boundaries
+
+`generated_tokens`, `python_calls`, and `python_errors` sum only the attempt results collected in
+`SolveOutcome.attempts`. When consensus or a deadline ends the solve, in-flight work may finish
+later; its usage is not backfilled into the returned outcome or published summary. These are
+observed client-side totals, not complete billing or GPU-compute measurements.
+
+Likewise, `elapsed_seconds` measures how long the solver took to return, not when the model server
+stopped all work. For cost comparisons, record server/provider usage and cancellation behavior
+separately rather than treating early return or a smaller token total as proof of compute savings.
+
 ## Evidence labels
 
 These labels keep results unambiguous:
