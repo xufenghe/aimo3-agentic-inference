@@ -40,6 +40,10 @@ otherwise it is a two-element `[lower, upper]` interval. The built-in writer kee
 and leaves out prompts and chain-of-thought. Public result files should do the same when the problems
 are private or licensed.
 
+Candidate `confidence_weight` is written as `null` when its internal value is non-finite,
+for example after inverse-entropy weights overflow. Ranking still uses the original score;
+the JSONL field does not emit the non-standard `Infinity` token.
+
 ### Usage and timing boundaries
 
 `generated_tokens`, `python_calls`, and `python_errors` sum only the attempt results collected in

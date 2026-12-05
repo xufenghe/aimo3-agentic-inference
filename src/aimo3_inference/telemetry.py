@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -34,7 +35,11 @@ class JsonlRunWriter:
                 {
                     "answer": item.answer,
                     "votes": item.votes,
-                    "confidence_weight": round(item.confidence_weight, 6),
+                    "confidence_weight": (
+                        round(item.confidence_weight, 6)
+                        if math.isfinite(item.confidence_weight)
+                        else None
+                    ),
                     "median_entropy": (
                         round(item.median_entropy, 6)
                         if item.median_entropy != float("inf")

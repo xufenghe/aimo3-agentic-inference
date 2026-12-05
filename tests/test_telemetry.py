@@ -4,6 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from aimo3_inference.consensus import InverseEntropyConsensus
 from aimo3_inference.models import AttemptResult, CandidateScore, ProblemRecord, SolveOutcome
 from aimo3_inference.telemetry import JsonlRunWriter
 
@@ -42,8 +43,37 @@ class JsonlRunWriterTests(unittest.TestCase):
         self.assertEqual(row["generated_tokens"], 200)
         self.assertEqual(row["python_calls"], 3)
         self.assertEqual(row["python_errors"], 1)
+        self.assertEqual(row["candidates"][0]["confidence_weight"], 12.0)
         self.assertNotIn("problem", row)
         self.assertNotIn("do not log me", json.dumps(row))
+
+    def test_overflowing_candidate_confidence_is_written_as_json_null(self) -> None:
+        attempts = (AttemptResult(0, 42, 0.0), AttemptResult(1, 42, 0.0))
+        candidates = InverseEntropyConsensus(entropy_floor=1e-308).rank(attempts)
+        self.assertEqual(candidates[0].confidence_weight, float("inf"))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.jsonl"
+            JsonlRunWriter(path).write(
+                ProblemRecord(id="overflow", problem="synthetic problem", answer=42),
+                SolveOutcome(
+                    answer=42,
+                    attempts_completed=2,
+                    stopped_early=False,
+                    candidates=candidates,
+                    attempts=attempts,
+                ),
+            )
+            row = json.loads(
+                path.read_text(encoding="utf-8"),
+                parse_constant=lambda value: self.fail(f"non-standard JSON constant: {value}"),
+            )
+
+        self.assertIsNone(row["candidates"][0]["confidence_weight"])
+        self.assertEqual(row["candidates"][0]["votes"], 2)
+        self.assertEqual(row["prediction"], 42)
+        self.assertTrue(row["correct"])
+        self.assertEqual(candidates[0].confidence_weight, float("inf"))
 
     def test_concurrent_writes_preserve_complete_records(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
