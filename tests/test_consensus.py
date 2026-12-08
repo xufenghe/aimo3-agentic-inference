@@ -18,8 +18,34 @@ class EntropyTests(unittest.TestCase):
                 entropy = shannon_entropy_from_logprobs({"a": value, "b": value})
                 self.assertAlmostEqual(entropy, 1.0)
 
-    def test_empty_mean_is_infinite(self) -> None:
-        self.assertTrue(math.isinf(mean_token_entropy([])))
+    def test_truncated_distribution_is_renormalized(self) -> None:
+        entropy = shannon_entropy_from_logprobs({"a": math.log(0.1), "b": math.log(0.3)})
+
+        # The retained mass is 0.4, so the normalized probabilities are 0.25 and 0.75.
+        self.assertAlmostEqual(entropy, 0.8112781244591328)
+
+    def test_mean_ignores_unavailable_token_distributions(self) -> None:
+        rows = [
+            {},
+            {"invalid": math.nan},
+            {"invalid": math.inf},
+            {"masked": -math.inf},
+            {"only": -1.0},
+            {"a": math.log(0.5), "b": math.log(0.5), "masked": -math.inf},
+        ]
+
+        # Only the zero-bit and one-bit distributions belong in the denominator.
+        self.assertAlmostEqual(mean_token_entropy(iter(rows)), 0.5)
+
+    def test_unavailable_mean_is_positive_infinity(self) -> None:
+        for rows in (
+            [],
+            [{}],
+            [{"invalid": math.nan, "masked": -math.inf, "invalid_positive": math.inf}],
+            [{}, {"invalid": math.nan}],
+        ):
+            with self.subTest(rows=rows):
+                self.assertEqual(mean_token_entropy(iter(rows)), math.inf)
 
 
 class ConsensusTests(unittest.TestCase):
