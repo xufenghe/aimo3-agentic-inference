@@ -70,7 +70,10 @@ def wilson_interval(successes: int, total: int) -> tuple[float, float] | None:
         )
         / denominator
     )
-    return max(0.0, center - margin), min(1.0, center + margin)
+    # At the extremes, rounding center +/- margin can exclude the observed proportion.
+    lower = 0.0 if successes == 0 else max(0.0, center - margin)
+    upper = 1.0 if successes == total else min(1.0, center + margin)
+    return lower, upper
 
 
 def _parse_record(row: Any, *, source: Path, line_number: int) -> ProblemRecord:

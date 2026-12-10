@@ -79,6 +79,14 @@ class WilsonIntervalTests(unittest.TestCase):
     def test_returns_none_without_observations(self) -> None:
         self.assertIsNone(wilson_interval(0, 0))
 
+    def test_exact_endpoints_for_zero_and_perfect_accuracy(self) -> None:
+        no_successes = wilson_interval(0, 25)
+        all_successes = wilson_interval(25, 25)
+        assert no_successes is not None and all_successes is not None
+        self.assertEqual((no_successes[0], all_successes[1]), (0.0, 1.0))
+        self.assertAlmostEqual(no_successes[1], 0.13319225093904846)
+        self.assertAlmostEqual(all_successes[0], 0.8668077490609515)
+
     def test_rejects_invalid_counts(self) -> None:
         for successes, total in ((-1, 1), (2, 1), (0, -1), (True, 1), (0, False)):
             with self.subTest(successes=successes, total=total):
