@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from collections import Counter
 from collections.abc import Iterator, Sequence
@@ -11,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .consensus import InverseEntropyConsensus
-from .dataset import _parse_identifier, wilson_interval
+from .dataset import _load_json_line, _parse_identifier, wilson_interval
 from .models import AttemptResult
 
 
@@ -31,10 +30,7 @@ def read_replay_jsonl(path: str | Path) -> Iterator[ReplayRecord]:
         for line_number, raw in enumerate(handle, start=1):
             if not raw.strip():
                 continue
-            try:
-                row = json.loads(raw)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{source}:{line_number}: invalid JSON") from exc
+            row = _load_json_line(raw, source=source, line_number=line_number)
             record = _parse_replay_record(row, source=source, line_number=line_number)
             if record.id in id_lines:
                 raise ValueError(

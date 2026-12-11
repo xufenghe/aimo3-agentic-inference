@@ -39,6 +39,19 @@ class DatasetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate id 'same'; first seen on line 1"):
                 list(read_jsonl(path))
 
+    def test_rejects_repeated_gold_answer_on_its_source_line(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "problems.jsonl"
+            path.write_text(
+                '{"problem":"first","answer":7}\n\n'
+                '{"problem":"second","answer":7,"answer":9}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(
+                ValueError, r"problems\.jsonl:3: duplicate JSON field 'answer'"
+            ):
+                list(read_jsonl(path))
+
     def test_rejects_non_scalar_or_empty_ids(self) -> None:
         invalid_ids = (None, True, 1.5, {}, [], "", "   ")
         for identifier in invalid_ids:

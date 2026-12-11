@@ -20,10 +20,7 @@ def read_jsonl(path: str | Path) -> Iterator[ProblemRecord]:
         for line_number, raw in enumerate(handle, start=1):
             if not raw.strip():
                 continue
-            try:
-                row = json.loads(raw)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{source}:{line_number}: invalid JSON") from exc
+            row = _load_json_line(raw, source=source, line_number=line_number)
             record = _parse_record(row, source=source, line_number=line_number)
             if record.id in id_lines:
                 raise ValueError(
@@ -32,6 +29,23 @@ def read_jsonl(path: str | Path) -> Iterator[ProblemRecord]:
                 )
             id_lines[record.id] = line_number
             yield record
+
+
+def _load_json_line(raw: str, *, source: Path, line_number: int) -> Any:
+    """Decode one row without silently replacing repeated object fields."""
+
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        obj: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"{source}:{line_number}: duplicate JSON field {key!r}")
+            obj[key] = value
+        return obj
+
+    try:
+        return json.loads(raw, object_pairs_hook=unique_fields)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{source}:{line_number}: invalid JSON") from exc
 
 
 def accuracy(rows: Iterable[tuple[int | None, int | None]]) -> float | None:

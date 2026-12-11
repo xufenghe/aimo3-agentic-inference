@@ -166,6 +166,19 @@ class ReplayTests(unittest.TestCase):
                 ]
             )
 
+    def test_rejects_repeated_answer_within_one_attempt(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "replay.jsonl"
+            path.write_text(
+                '{"attempts":[{"answer":7},{"answer":9}]}\n'
+                '{"attempts":[{"answer":7,"answer":9}]}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(
+                ValueError, r"replay\.jsonl:2: duplicate JSON field 'answer'"
+            ):
+                list(read_replay_jsonl(path))
+
     def test_rejects_non_scalar_or_empty_ids(self) -> None:
         for identifier in (None, True, 1.5, {}, [], "", "   "):
             with self.subTest(identifier=identifier):

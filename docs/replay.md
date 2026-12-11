@@ -17,7 +17,7 @@ Each JSONL row represents one problem but deliberately excludes the problem text
 - `mean_entropy` is a finite non-negative number representable as a Python float. Use `null`
   when entropy is unavailable or infinite.
 
-The parser accepts only these documented fields. Any additional field at either the record or attempt level is rejected, so replay fixtures do not accidentally retain private problem text, prompts, or model reasoning.
+The parser accepts only these documented fields. Any additional field at either the record or attempt level is rejected, so replay fixtures do not accidentally retain private problem text, prompts, or model reasoning. In both evaluation datasets and replay fixtures, each field name must be unique within its JSON object: a second `answer` in the same object is an error, not an override.
 
 ## Run a replay
 
