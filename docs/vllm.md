@@ -27,20 +27,25 @@ aimo3 doctor --base-url http://127.0.0.1:8000/v1 --model openai/gpt-oss-20b
 The command fails if the endpoint is reachable but does not list the requested model, which catches
 model-name and routing mistakes before a longer solve run.
 
-Then start with one inexpensive request:
+Then start with one reasoning attempt. The default early-stop threshold is four votes,
+so lower it to one when running a single attempt:
 
 ```bash
 aimo3 solve \
   --base-url http://127.0.0.1:8000/v1 \
   --model openai/gpt-oss-20b \
   --attempts 1 \
+  --early-stop 1 \
   --workers 1 \
   --max-tokens 2048 \
   --timeout 120 \
   "Compute 19 + 23."
 ```
 
-Increase concurrency only after the one-attempt tool round-trip works. The relevant upstream references are the [vLLM OpenAI-compatible server guide](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) and [tool-calling guide](https://docs.vllm.ai/en/latest/features/tool_calling/).
+Check the output: an `answer` of `42` confirms the solve returned the expected result.
+If `python_calls` is zero, the model answered without using Python; that run did not test
+tool calling. One attempt can make more than one model request if it uses the tool.
+The relevant upstream references are the [vLLM OpenAI-compatible server guide](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) and [tool-calling guide](https://docs.vllm.ai/en/latest/features/tool_calling/).
 
 ## Compatibility switches
 
