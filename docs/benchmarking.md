@@ -12,6 +12,10 @@ Use one JSON object per line:
 
 `id` must be unique within the file, and `answer` may be omitted for blind inference. Keep private or licensed datasets outside the repository; `data/` is ignored by Git.
 
+An empty or blank-line-only dataset is valid: it produces an empty results file and reports
+zero records, with `null` accuracy and coverage. Runtime settings are still checked. Invalid
+settings leave existing results untouched, even with `--overwrite`.
+
 ## Comparison protocol
 
 For every compared configuration, hold constant:

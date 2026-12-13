@@ -11,6 +11,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from statistics import median
 
 from .backends.openai_compatible import BackendError, OpenAICompatibleBackend
@@ -90,7 +91,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "doctor":
             return _doctor(args)
         if args.command == "solve":
-            outcome = _solve_record(ProblemRecord(id="stdin", problem=args.problem), args)
+            runtime = _runtime_from_args(args)
+            outcome = _solve_record(ProblemRecord(id="stdin", problem=args.problem), runtime)
             print(_outcome_json(outcome))
             return 0 if outcome.answer is not None else 2
         if args.command == "evaluate":
@@ -129,8 +131,15 @@ def _doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-def _solve_record(record: ProblemRecord, args: argparse.Namespace) -> SolveOutcome:
-    backend = _backend_from_args(args)
+@dataclass(frozen=True)
+class _Runtime:
+    backend: OpenAICompatibleBackend
+    runner: MathRunnerConfig
+    solver: SolverConfig
+    python_tool_enabled: bool
+
+
+def _runtime_from_args(args: argparse.Namespace) -> _Runtime:
     runner_config = MathRunnerConfig(
         model=args.model,
         max_tokens=args.max_tokens,
@@ -145,15 +154,23 @@ def _solve_record(record: ProblemRecord, args: argparse.Namespace) -> SolveOutco
         workers=args.workers,
         early_stop=args.early_stop,
     )
-    python_tool = None if args.no_python_tool else LocalPythonTool()
+    return _Runtime(
+        backend=_backend_from_args(args),
+        runner=runner_config,
+        solver=solver_config,
+        python_tool_enabled=not args.no_python_tool,
+    )
+
+
+def _solve_record(record: ProblemRecord, runtime: _Runtime) -> SolveOutcome:
     runner = ToolAugmentedMathRunner(
         problem=record.problem,
-        backend=backend,
-        config=runner_config,
-        python_tool=python_tool,
+        backend=runtime.backend,
+        config=runtime.runner,
+        python_tool=LocalPythonTool() if runtime.python_tool_enabled else None,
     )
-    solver = InferenceOrchestrator(solver_config)
-    return solver.solve(runner, deadline=time.monotonic() + args.timeout)
+    solver = InferenceOrchestrator(runtime.solver)
+    return solver.solve(runner, deadline=time.monotonic() + runtime.runner.request_timeout)
 
 
 def _sha256_file(path: str | os.PathLike[str]) -> str:
@@ -178,6 +195,7 @@ def _evaluate(args: argparse.Namespace) -> int:
         raise ValueError(
             f"output already exists: {args.output}; pass --overwrite to replace it"
         )
+    runtime = _runtime_from_args(args)
     dataset_sha256 = _sha256_file(dataset_path)
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     fd, temporary_path = tempfile.mkstemp(
@@ -195,7 +213,7 @@ def _evaluate(args: argparse.Namespace) -> int:
         python_errors = 0
         stop_reasons: Counter[str] = Counter()
         for record in read_jsonl(dataset_path):
-            outcome = _solve_record(record, args)
+            outcome = _solve_record(record, runtime)
             writer.write(record, outcome)
             rows.append((outcome.answer, record.answer))
             elapsed_seconds.append(outcome.elapsed_seconds)

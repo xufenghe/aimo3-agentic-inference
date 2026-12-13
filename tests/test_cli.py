@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from aimo3_inference.cli import _evaluate, _outcome_json, _solve_record, build_parser, main
+from aimo3_inference.cli import _evaluate, _outcome_json, main
 from aimo3_inference.models import AttemptResult, ProblemRecord, SolveOutcome
 
 
@@ -76,12 +76,55 @@ class DoctorTests(unittest.TestCase):
 
 
 class EvaluateOutputTests(unittest.TestCase):
+    def test_invalid_settings_do_not_overwrite_results_for_an_empty_dataset(self) -> None:
+        cases = (
+            ("--attempts", "0", "attempts must be positive"),
+            ("--temperature", "nan", "temperature must be finite"),
+            ("--base-url", "not-a-url", "base_url must start with"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "empty.jsonl"
+            dataset.write_text("\n", encoding="utf-8")
+            output = Path(directory) / "results.jsonl"
+            for flag, value, message in cases:
+                with self.subTest(flag=flag):
+                    output.write_bytes(b"previous results\n")
+                    stderr = StringIO()
+                    with redirect_stderr(stderr), redirect_stdout(StringIO()):
+                        status = main([
+                            "evaluate", str(dataset), "--output", str(output),
+                            "--overwrite", flag, value,
+                        ])
+                    self.assertEqual(status, 2)
+                    self.assertIn(message, stderr.getvalue())
+                    self.assertEqual(output.read_bytes(), b"previous results\n")
+
+    def test_valid_empty_evaluation_publishes_zero_rows_without_model_requests(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "empty.jsonl"
+            dataset.touch()
+            output = Path(directory) / "results.jsonl"
+            stdout = StringIO()
+            with (
+                patch("aimo3_inference.cli.OpenAICompatibleBackend.complete") as complete,
+                redirect_stdout(stdout),
+            ):
+                self.assertEqual(main(["evaluate", str(dataset), "--output", str(output)]), 0)
+            complete.assert_not_called()
+            self.assertEqual(output.read_bytes(), b"")
+            summary = json.loads(stdout.getvalue())
+            self.assertEqual(summary["records"], 0)
+            self.assertIsNone(summary["accuracy"])
+            self.assertIsNone(summary["coverage"])
+
     @staticmethod
     def _args(dataset: Path, output: Path, *, overwrite: bool) -> SimpleNamespace:
         return SimpleNamespace(
             dataset=str(dataset),
             output=str(output),
             overwrite=overwrite,
+            base_url="http://localhost:8000/v1",
+            api_key_env="AIMO_API_KEY",
             model="model-a",
             attempts=8,
             workers=4,
@@ -259,7 +302,7 @@ class EvaluateOutputTests(unittest.TestCase):
             args = self._args(dataset, output, overwrite=False)
 
             def mutate_dataset(
-                _record: ProblemRecord, _args: SimpleNamespace
+                _record: ProblemRecord, _runtime: object
             ) -> SolveOutcome:
                 replacement = root / "replacement.jsonl"
                 replacement.write_text(
@@ -286,7 +329,7 @@ class EvaluateOutputTests(unittest.TestCase):
             competing_results = b"results published by another evaluation\n"
 
             def create_competing_output(
-                _record: ProblemRecord, _args: SimpleNamespace
+                _record: ProblemRecord, _runtime: object
             ) -> SolveOutcome:
                 output.write_bytes(competing_results)
                 return SolveOutcome(2, 1, False, ())
@@ -324,18 +367,16 @@ class EvaluateOutputTests(unittest.TestCase):
 
 class RuntimeConfigurationTests(unittest.TestCase):
     def test_seed_base_reaches_math_runner_config(self) -> None:
-        args = build_parser().parse_args(
-            ["solve", "1+1", "--model", "model-a", "--seed-base", "123"]
-        )
         outcome = SolveOutcome(2, 1, False, ())
 
         with (
             patch("aimo3_inference.cli._backend_from_args", return_value=object()),
             patch("aimo3_inference.cli.ToolAugmentedMathRunner") as runner_class,
             patch("aimo3_inference.cli.InferenceOrchestrator") as solver_class,
+            redirect_stdout(StringIO()),
         ):
             solver_class.return_value.solve.return_value = outcome
-            self.assertIs(_solve_record(ProblemRecord("one", "1+1"), args), outcome)
+            self.assertEqual(main(["solve", "1+1", "--model", "model-a", "--seed-base", "123"]), 0)
 
         self.assertEqual(runner_class.call_args.kwargs["config"].seed_base, 123)
 
