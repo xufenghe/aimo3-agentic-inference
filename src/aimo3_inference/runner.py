@@ -167,13 +167,18 @@ class ToolAugmentedMathRunner:
         if call.name != tool.name:
             return json.dumps({"ok": False, "error": f"unknown tool: {call.name}"}), False
         try:
-            arguments = json.loads(call.arguments)
+            # Preserve duplicate keys and distinguish objects (tuples) from arrays (lists).
+            fields = json.loads(call.arguments, object_pairs_hook=tuple)
         except json.JSONDecodeError:
             return json.dumps({"ok": False, "error": "tool arguments are not valid JSON"}), False
-        if not isinstance(arguments, dict) or not isinstance(arguments.get("code"), str):
+        if not isinstance(fields, tuple) or len(fields) != 1:
+            error = "tool arguments must be an object with exactly one code field"
+            return json.dumps({"ok": False, "error": error}), False
+        name, code = fields[0]
+        if name != "code" or not isinstance(code, str):
             return json.dumps({"ok": False, "error": "tool requires a string code field"}), False
 
-        result = tool.run(arguments["code"], timeout=max(0.0, remaining))
+        result = tool.run(code, timeout=max(0.0, remaining))
         payload = {
             "ok": result.ok,
             "output": result.output,

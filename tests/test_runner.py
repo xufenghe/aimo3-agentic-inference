@@ -16,9 +16,15 @@ from aimo3_inference.tools import LocalPythonTool
 
 
 class _ToolThenAnswerBackend:
-    def __init__(self, tool_finish_reason: str | None = "tool_calls") -> None:
+    def __init__(
+        self,
+        tool_finish_reason: str | None = "tool_calls",
+        *,
+        arguments: str = '{"code":"print(6 * 7)"}',
+    ) -> None:
         self.messages = []
         self.tool_finish_reason = tool_finish_reason
+        self.arguments = arguments
 
     def complete(self, **kwargs):
         self.messages.append(kwargs["messages"])
@@ -29,7 +35,7 @@ class _ToolThenAnswerBackend:
                     ToolCall(
                         id="call-1",
                         name="execute_python",
-                        arguments='{"code":"print(6 * 7)"}',
+                        arguments=self.arguments,
                     ),
                 ),
                 finish_reason=self.tool_finish_reason,
@@ -116,6 +122,32 @@ class ToolAugmentedMathRunnerTests(unittest.TestCase):
                 second_messages = backend.messages[1]
                 self.assertEqual(second_messages[-1]["role"], "tool")
                 self.assertIn("42", second_messages[-1]["content"])
+
+    def test_rejects_ambiguous_or_extra_tool_arguments_before_execution(self) -> None:
+        for arguments in (
+            '{"code":"print(1)","code":"print(2)"}',
+            '{"code":"print(1)","extra":true}',
+            '[["code","print(1)"]]',
+            '{"code":42}',
+        ):
+            with self.subTest(arguments=arguments):
+                backend = _ToolThenAnswerBackend(arguments=arguments)
+                tool = _RecordingPythonTool()
+                runner = ToolAugmentedMathRunner(
+                    problem="What is 6 times 7?",
+                    backend=backend,
+                    config=MathRunnerConfig(model="test-model", max_tool_rounds=1),
+                    python_tool=tool,
+                )
+
+                result = runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+                self.assertEqual(tool.timeouts, [])
+                reply = backend.messages[1][-1]
+                self.assertEqual(reply["tool_call_id"], "call-1")
+                self.assertFalse(json.loads(reply["content"])["ok"])
+                self.assertEqual((result.python_calls, result.python_errors), (1, 1))
+                self.assertEqual(result.answer, 42)
 
     def test_recovers_after_a_failed_tool_execution(self) -> None:
         backend = _ToolThenAnswerBackend()
