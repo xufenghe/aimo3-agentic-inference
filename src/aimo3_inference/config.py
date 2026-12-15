@@ -54,6 +54,13 @@ DEFAULT_REASONING_FAMILIES = (
     "try an independent route and explicitly check the final integer",
 )
 
+_TASK = "Solve the olympiad-style problem carefully."
+_ANSWER_FORMAT = r"Return the final non-negative integer in \boxed{}."
+DEFAULT_SYSTEM_PROMPT = (
+    f"{_TASK} You may use the Python tool for exact calculation and verification. {_ANSWER_FORMAT}"
+)
+TOOL_FREE_SYSTEM_PROMPT = f"{_TASK} {_ANSWER_FORMAT}"
+
 
 @dataclass(frozen=True, slots=True)
 class MathRunnerConfig:
@@ -68,10 +75,7 @@ class MathRunnerConfig:
     request_timeout: float = 300.0
     reasoning_effort: str | None = "high"
     seed_base: int = 42
-    system_prompt: str = (
-        "Solve the olympiad-style problem carefully. You may use the Python tool for exact "
-        "calculation and verification. Return the final non-negative integer in \\boxed{}."
-    )
+    system_prompt: str = DEFAULT_SYSTEM_PROMPT
     reasoning_families: tuple[str, ...] = DEFAULT_REASONING_FAMILIES
 
     def __post_init__(self) -> None:

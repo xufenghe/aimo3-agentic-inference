@@ -9,7 +9,7 @@ from typing import Any
 
 from .answers import extract_boxed_integer
 from .backends.base import ChatBackend
-from .config import MathRunnerConfig
+from .config import DEFAULT_SYSTEM_PROMPT, TOOL_FREE_SYSTEM_PROMPT, MathRunnerConfig
 from .entropy import mean_token_entropy
 from .models import AttemptContext, AttemptResult, ChatCompletion, ToolCall
 from .tools.python_subprocess import LocalPythonTool
@@ -40,8 +40,14 @@ class ToolAugmentedMathRunner:
         family = self.config.reasoning_families[
             context.attempt_id % len(self.config.reasoning_families)
         ]
+        tools: Sequence[Mapping[str, Any]] | None = None
+        system_prompt = self.config.system_prompt
+        if self.python_tool is not None and self.config.max_tool_rounds > 0:
+            tools = [self.python_tool.schema]
+        elif system_prompt == DEFAULT_SYSTEM_PROMPT:
+            system_prompt = TOOL_FREE_SYSTEM_PROMPT
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": self.config.system_prompt},
+            {"role": "system", "content": system_prompt},
             {
                 "role": "user",
                 "content": (
@@ -50,9 +56,6 @@ class ToolAugmentedMathRunner:
                 ),
             },
         ]
-        tools: Sequence[Mapping[str, Any]] | None = (
-            [self.python_tool.schema] if self.python_tool else None
-        )
         token_logprobs: list[dict[str, float]] = []
         python_calls = 0
         python_errors = 0

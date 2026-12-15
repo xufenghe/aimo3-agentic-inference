@@ -104,6 +104,39 @@ class _RecordingPythonTool:
 
 
 class ToolAugmentedMathRunnerTests(unittest.TestCase):
+    def test_default_prompt_and_schema_agree_on_python_availability(self) -> None:
+        tool = _RecordingPythonTool()
+        for python_tool, rounds, enabled in ((None, 1, False), (tool, 0, False), (tool, 1, True)):
+            with self.subTest(tool=python_tool, rounds=rounds):
+                backend = _FinalAnswerBackend()
+                runner = ToolAugmentedMathRunner(
+                    problem="What is 6 times 7?",
+                    backend=backend,
+                    config=MathRunnerConfig(model="test-model", max_tool_rounds=rounds),
+                    python_tool=python_tool,
+                )
+                with patch.object(backend, "complete", wraps=backend.complete) as complete:
+                    runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+                request = complete.call_args.kwargs
+                self.assertEqual(request["tools"], [tool.schema] if enabled else None)
+                prompt = request["messages"][0]["content"]
+                self.assertEqual("Python" in prompt, enabled)
+                self.assertIn(r"\boxed{}", prompt)
+
+    def test_no_tool_preserves_custom_system_prompt(self) -> None:
+        backend = _FinalAnswerBackend()
+        prompt = "Solve without Python."
+        runner = ToolAugmentedMathRunner(
+            problem="What is 6 times 7?",
+            backend=backend,
+            config=MathRunnerConfig(model="test-model", system_prompt=prompt),
+        )
+        with patch.object(backend, "complete", wraps=backend.complete) as complete:
+            runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+        self.assertEqual(complete.call_args.kwargs["messages"][0]["content"], prompt)
+
     def test_completes_tool_round_trip(self) -> None:
         for finish_reason in (None, "stop", "tool_calls"):
             with self.subTest(finish_reason=finish_reason):
