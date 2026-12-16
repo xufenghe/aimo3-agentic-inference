@@ -158,7 +158,7 @@ def _runtime_from_args(args: argparse.Namespace) -> _Runtime:
         backend=_backend_from_args(args),
         runner=runner_config,
         solver=solver_config,
-        python_tool_enabled=not args.no_python_tool,
+        python_tool_enabled=not args.no_python_tool and runner_config.max_tool_rounds > 0,
     )
 
 
@@ -279,7 +279,7 @@ def _evaluate(args: argparse.Namespace) -> int:
                         None if args.reasoning_effort == "none" else args.reasoning_effort
                     ),
                     "seed_base": args.seed_base,
-                    "python_tool_enabled": not args.no_python_tool,
+                    "python_tool_enabled": runtime.python_tool_enabled,
                 },
                 "output": args.output,
             }

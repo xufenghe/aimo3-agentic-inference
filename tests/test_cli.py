@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from aimo3_inference.cli import _evaluate, _outcome_json, main
-from aimo3_inference.models import AttemptResult, ProblemRecord, SolveOutcome
+from aimo3_inference.models import AttemptResult, ChatCompletion, ProblemRecord, SolveOutcome
 
 
 class OutcomeJsonTests(unittest.TestCase):
@@ -76,6 +76,36 @@ class DoctorTests(unittest.TestCase):
 
 
 class EvaluateOutputTests(unittest.TestCase):
+    def test_reported_python_availability_matches_the_model_request(self) -> None:
+        cases = (
+            ([], True),
+            (["--no-python-tool"], False),
+            (["--max-tool-rounds", "0"], False),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "problems.jsonl"
+            dataset.write_text('{"problem":"1+1"}\n', encoding="utf-8")
+            for index, (flags, enabled) in enumerate(cases):
+                output = Path(directory) / f"results-{index}.jsonl"
+                stdout = StringIO()
+                with (
+                    self.subTest(flags=flags),
+                    patch(
+                        "aimo3_inference.cli.OpenAICompatibleBackend.complete",
+                        return_value=ChatCompletion(text=r"\boxed{2}"),
+                    ) as complete,
+                    redirect_stdout(stdout),
+                ):
+                    status = main([
+                        "evaluate", str(dataset), "--output", str(output),
+                        "--attempts", "1", "--early-stop", "1", *flags,
+                    ])
+                    self.assertEqual(status, 0)
+                    complete.assert_called_once()
+                    self.assertEqual(bool(complete.call_args.kwargs["tools"]), enabled)
+                    summary = json.loads(stdout.getvalue().splitlines()[-1])
+                    self.assertIs(summary["configuration"]["python_tool_enabled"], enabled)
+
     def test_invalid_settings_do_not_overwrite_results_for_an_empty_dataset(self) -> None:
         cases = (
             ("--attempts", "0", "attempts must be positive"),
