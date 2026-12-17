@@ -124,6 +124,29 @@ class ToolAugmentedMathRunnerTests(unittest.TestCase):
                 self.assertEqual("Python" in prompt, enabled)
                 self.assertIn(r"\boxed{}", prompt)
 
+    def test_python_is_offered_only_while_tool_rounds_remain(self) -> None:
+        for rounds in (1, 2):
+            with self.subTest(rounds=rounds):
+                backend = _ToolThenAnswerBackend()
+                tool = _RecordingPythonTool()
+                runner = ToolAugmentedMathRunner(
+                    problem="What is 6 times 7?",
+                    backend=backend,
+                    config=MathRunnerConfig(model="test-model", max_tool_rounds=rounds),
+                    python_tool=tool,
+                )
+                with patch.object(backend, "complete", wraps=backend.complete) as complete:
+                    result = runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+                first, follow_up = complete.call_args_list
+                self.assertEqual(first.kwargs["tools"], [tool.schema])
+                self.assertIn("Python", first.kwargs["messages"][0]["content"])
+                self.assertEqual(follow_up.kwargs["tools"], [tool.schema] if rounds > 1 else None)
+                messages = follow_up.kwargs["messages"]
+                self.assertEqual("Python" in messages[0]["content"], rounds > 1)
+                self.assertEqual(messages[-1]["role"], "tool")
+                self.assertEqual(result.answer, 42)
+
     def test_no_tool_preserves_custom_system_prompt(self) -> None:
         backend = _FinalAnswerBackend()
         prompt = "Solve without Python."

@@ -52,6 +52,8 @@ The relevant upstream references are the [vLLM OpenAI-compatible server guide](h
 - `--no-python-tool` omits the tool schema and removes the Python suggestion from the default system prompt.
 - `--reasoning-effort none` removes `reasoning_effort` from requests.
 - `--max-tool-rounds 0` permits only the initial model response and uses the same tool-free request.
+  With a positive limit, once the last tool round is used, the final request keeps the tool
+  results in the conversation but omits the tool schema and the default Python suggestion.
 - `--temperature 0` is useful for a deterministic transport smoke test, though it defeats reasoning-path diversity.
 
 The default model name is only a convenience. Any compatible served model may be selected with `--model`.

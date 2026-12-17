@@ -40,14 +40,7 @@ class ToolAugmentedMathRunner:
         family = self.config.reasoning_families[
             context.attempt_id % len(self.config.reasoning_families)
         ]
-        tools: Sequence[Mapping[str, Any]] | None = None
-        system_prompt = self.config.system_prompt
-        if self.python_tool is not None and self.config.max_tool_rounds > 0:
-            tools = [self.python_tool.schema]
-        elif system_prompt == DEFAULT_SYSTEM_PROMPT:
-            system_prompt = TOOL_FREE_SYSTEM_PROMPT
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": system_prompt},
             {
                 "role": "user",
                 "content": (
@@ -73,9 +66,16 @@ class ToolAugmentedMathRunner:
                     finish_reason = "deadline"
                     break
 
+                tools: Sequence[Mapping[str, Any]] | None = None
+                system_prompt = self.config.system_prompt
+                if self.python_tool is not None and round_index < self.config.max_tool_rounds:
+                    tools = [self.python_tool.schema]
+                elif system_prompt == DEFAULT_SYSTEM_PROMPT:
+                    system_prompt = TOOL_FREE_SYSTEM_PROMPT
+
                 completion = self.backend.complete(
                     model=self.config.model,
-                    messages=messages,
+                    messages=[{"role": "system", "content": system_prompt}, *messages],
                     tools=tools,
                     temperature=self.config.temperature,
                     top_p=self.config.top_p,
