@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -290,6 +291,32 @@ class EvaluateOutputTests(unittest.TestCase):
             self.assertEqual(
                 sorted(path.name for path in root.iterdir()), ["problems.jsonl", "results.jsonl"]
             )
+
+    def test_rejects_directory_outputs_before_solving(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dataset = root / "problems.jsonl"
+            dataset.write_text('{"problem":"1+1"}\n', encoding="utf-8")
+            existing = root / "results"
+            existing.mkdir()
+            missing = root / "new-results"
+            for output in (str(existing), str(missing) + os.sep):
+                stderr = StringIO()
+                with (
+                    self.subTest(output=output),
+                    patch(
+                        "aimo3_inference.cli._solve_record",
+                        return_value=SolveOutcome(2, 1, False, ()),
+                    ) as solve_record,
+                    redirect_stderr(stderr),
+                    redirect_stdout(StringIO()),
+                ):
+                    status = main(["evaluate", str(dataset), "--output", output, "--overwrite"])
+                    solve_record.assert_not_called()
+                    self.assertEqual(status, 2)
+                    self.assertIn("output must be a file", stderr.getvalue())
+            self.assertTrue(existing.is_dir())
+            self.assertFalse(missing.exists())
 
     def test_rejects_output_that_is_a_hard_link_to_the_dataset(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
