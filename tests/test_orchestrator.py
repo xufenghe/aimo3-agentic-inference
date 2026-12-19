@@ -1,5 +1,6 @@
 import time
 import unittest
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from aimo3_inference import (
@@ -57,19 +58,24 @@ class InferenceOrchestratorTests(unittest.TestCase):
         self.assertEqual(outcome.attempts_completed, 0)
 
     def test_stops_after_consensus(self) -> None:
-        def runner(context: AttemptContext) -> AttemptResult:
-            time.sleep(context.attempt_id * 0.002)
-            return AttemptResult(
-                context.attempt_id,
-                42 if context.attempt_id < 4 else 7,
-                0.2,
-            )
+        all_started = Barrier(5, timeout=5)
+        observed_stop = Event()
 
-        solver = InferenceOrchestrator(SolverConfig(attempts=8, workers=8, early_stop=4))
-        outcome = solver.solve(runner, deadline=time.monotonic() + 2)
+        def runner(context: AttemptContext) -> AttemptResult:
+            all_started.wait()
+            if context.attempt_id == 4:
+                if context.stop_event.wait(timeout=5):
+                    observed_stop.set()
+                return AttemptResult(context.attempt_id, 7, 0.2)
+            return AttemptResult(context.attempt_id, 42, 0.2)
+
+        solver = InferenceOrchestrator(SolverConfig(attempts=5, workers=5, early_stop=4))
+        outcome = solver.solve(runner, deadline=time.monotonic() + 5)
         self.assertEqual(outcome.answer, 42)
+        self.assertEqual(outcome.stop_reason, "consensus")
         self.assertTrue(outcome.stopped_early)
-        self.assertGreaterEqual(outcome.attempts_completed, 4)
+        self.assertEqual(outcome.attempts_completed, 4)
+        self.assertTrue(observed_stop.wait(timeout=5))
 
     def test_failed_attempt_is_ignored(self) -> None:
         def runner(context: AttemptContext) -> AttemptResult:
