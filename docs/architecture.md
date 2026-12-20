@@ -28,9 +28,11 @@ An attempt runner is a callable from `AttemptContext` to `AttemptResult`. It can
 
 An outcome holds the selected answer, ranked candidates, completed attempts, elapsed time, and stop reason. The evaluator reads this object directly instead of scraping terminal output.
 
-`SolverConfig` validates attempt counts, worker counts, consensus thresholds, and answer bounds when
-it is created, while `MathRunnerConfig` validates integer generation limits before any request is
-sent. Malformed library configuration therefore fails before worker threads or backend calls start.
+`SolverConfig` validates attempt counts, worker counts, consensus thresholds, and answer bounds.
+`MathRunnerConfig` validates generation limits. Both check numeric settings at construction:
+`entropy_floor`, `temperature`, `top_p`, and `request_timeout` accept finite floats or integers
+within their allowed ranges, not booleans or numeric strings. For example, use `temperature=0`,
+not `temperature=False`.
 
 ## Invariants
 

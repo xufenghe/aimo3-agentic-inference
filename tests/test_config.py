@@ -2,6 +2,8 @@ import unittest
 
 from aimo3_inference.config import MathRunnerConfig, SolverConfig
 
+_INVALID_NUMBERS = (True, False, "1", None, 10**400, float("nan"), float("inf"), float("-inf"))
+
 
 class SolverConfigTests(unittest.TestCase):
     def test_rejects_non_integer_counts_and_answer_bounds(self) -> None:
@@ -20,10 +22,13 @@ class SolverConfigTests(unittest.TestCase):
                 ):
                     SolverConfig(**{field: value})
 
-    def test_rejects_non_finite_entropy_floor(self) -> None:
-        for value in (float("nan"), float("inf"), float("-inf")):
-            with self.subTest(value=value), self.assertRaises(ValueError):
+    def test_rejects_invalid_entropy_floor(self) -> None:
+        for value in _INVALID_NUMBERS:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "entropy_floor"):
                 SolverConfig(entropy_floor=value)
+
+    def test_accepts_integer_entropy_floor(self) -> None:
+        self.assertEqual(SolverConfig(entropy_floor=1).entropy_floor, 1)
 
 
 class MathRunnerConfigTests(unittest.TestCase):
@@ -36,16 +41,17 @@ class MathRunnerConfigTests(unittest.TestCase):
                 ):
                     MathRunnerConfig(model="test-model", **{field: value})
 
-    def test_rejects_non_finite_sampling_parameters(self) -> None:
-        for field in ("temperature", "top_p"):
-            for value in (float("nan"), float("inf"), float("-inf")):
-                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+    def test_rejects_invalid_sampling_parameters_and_timeout(self) -> None:
+        for field in ("temperature", "top_p", "request_timeout"):
+            for value in _INVALID_NUMBERS:
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(
+                    ValueError, field
+                ):
                     MathRunnerConfig(model="test-model", **{field: value})
 
-    def test_rejects_non_finite_request_timeout(self) -> None:
-        for value in (float("nan"), float("inf"), float("-inf")):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                MathRunnerConfig(model="test-model", request_timeout=value)
+    def test_accepts_integer_sampling_parameters_and_timeout(self) -> None:
+        config = MathRunnerConfig(model="test-model", temperature=0, top_p=1, request_timeout=5)
+        self.assertEqual((config.temperature, config.top_p, config.request_timeout), (0, 1, 5))
 
     def test_rejects_invalid_reasoning_families(self) -> None:
         invalid_values = ((), "derive a proof", ("",), ("valid", None))

@@ -11,6 +11,16 @@ def _require_integer(name: str, value: object) -> None:
         raise ValueError(f"{name} must be an integer")
 
 
+def _is_finite_number(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # An integer can exceed the range of a Python float.
+        return False
+
+
 @dataclass(frozen=True, slots=True)
 class SolverConfig:
     """Small set of orchestration knobs independent from a model backend."""
@@ -41,7 +51,7 @@ class SolverConfig:
             raise ValueError("early_stop must be between 1 and attempts")
         if self.min_answer > self.max_answer:
             raise ValueError("min_answer cannot exceed max_answer")
-        if not math.isfinite(self.entropy_floor) or self.entropy_floor <= 0:
+        if not _is_finite_number(self.entropy_floor) or self.entropy_floor <= 0:
             raise ValueError("entropy_floor must be finite and positive")
         if not 1 <= self.minimum_completed <= self.attempts:
             raise ValueError("minimum_completed must be between 1 and attempts")
@@ -85,15 +95,15 @@ class MathRunnerConfig:
             _require_integer(name, getattr(self, name))
         if self.max_tokens < 1:
             raise ValueError("max_tokens must be positive")
-        if not math.isfinite(self.temperature) or self.temperature < 0:
+        if not _is_finite_number(self.temperature) or self.temperature < 0:
             raise ValueError("temperature must be finite and non-negative")
-        if not math.isfinite(self.top_p) or not 0 < self.top_p <= 1:
+        if not _is_finite_number(self.top_p) or not 0 < self.top_p <= 1:
             raise ValueError("top_p must be finite and in (0, 1]")
         if self.top_logprobs < 0:
             raise ValueError("top_logprobs cannot be negative")
         if self.max_tool_rounds < 0:
             raise ValueError("max_tool_rounds cannot be negative")
-        if not math.isfinite(self.request_timeout) or self.request_timeout <= 0:
+        if not _is_finite_number(self.request_timeout) or self.request_timeout <= 0:
             raise ValueError("request_timeout must be finite and positive")
         if (
             not isinstance(self.reasoning_families, tuple)
