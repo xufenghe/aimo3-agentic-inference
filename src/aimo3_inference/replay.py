@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -41,81 +41,60 @@ def read_replay_jsonl(path: str | Path) -> Iterator[ReplayRecord]:
             yield record
 
 
-def summarize_replay(records: Sequence[ReplayRecord]) -> dict[str, Any]:
-    """Compare vote-only and inverse-entropy selections."""
+def summarize_replay(records: Iterable[ReplayRecord]) -> dict[str, Any]:
+    """Compare vote-only and inverse-entropy selections in one pass."""
 
-    selectors = {
-        "vote_only": _select_vote_only,
-        "inverse_entropy": InverseEntropyConsensus().select,
-    }
-    policy_rows: dict[str, list[int | None]] = {name: [] for name in selectors}
-    scored = 0
-    correct = {name: 0 for name in selectors}
+    selector = InverseEntropyConsensus()
+    total = scored = 0
+    disagreements = scored_disagreements = 0
+    vote_answered = entropy_answered = 0
+    vote_correct = entropy_correct = 0
+    both_correct = both_incorrect = 0
 
     for record in records:
-        if record.expected is not None:
-            scored += 1
-        for name, selector in selectors.items():
-            selected = selector(record.attempts)
-            policy_rows[name].append(selected)
-            if record.expected is not None and selected == record.expected:
-                correct[name] += 1
+        vote_answer = _select_vote_only(record.attempts)
+        entropy_answer = selector.select(record.attempts)
+        disagree = vote_answer != entropy_answer
+        total += 1
+        vote_answered += int(vote_answer is not None)
+        entropy_answered += int(entropy_answer is not None)
+        disagreements += int(disagree)
 
-    disagreements = sum(
-        vote != entropy
-        for vote, entropy in zip(
-            policy_rows["vote_only"], policy_rows["inverse_entropy"], strict=True
-        )
-    )
-    scored_pairs = [
-        (record.expected, vote, entropy)
-        for record, vote, entropy in zip(
-            records,
-            policy_rows["vote_only"],
-            policy_rows["inverse_entropy"],
-            strict=True,
-        )
-        if record.expected is not None
-    ]
-    both_correct = sum(
-        vote == expected and entropy == expected for expected, vote, entropy in scored_pairs
-    )
-    vote_only_only_correct = sum(
-        vote == expected and entropy != expected for expected, vote, entropy in scored_pairs
-    )
-    inverse_entropy_only_correct = sum(
-        vote != expected and entropy == expected for expected, vote, entropy in scored_pairs
-    )
-    both_incorrect = scored - both_correct - vote_only_only_correct - inverse_entropy_only_correct
-    total = len(records)
-    policy_summaries: dict[str, dict[str, int | float | None]] = {}
-    for name, answers in policy_rows.items():
-        answered = sum(answer is not None for answer in answers)
-        policy_summaries[name] = {
+        if record.expected is None:
+            continue
+        scored += 1
+        scored_disagreements += int(disagree)
+        vote_matches = vote_answer == record.expected
+        entropy_matches = entropy_answer == record.expected
+        vote_correct += int(vote_matches)
+        entropy_correct += int(entropy_matches)
+        both_correct += int(vote_matches and entropy_matches)
+        both_incorrect += int(not vote_matches and not entropy_matches)
+
+    def policy_summary(answered: int, correct: int) -> dict[str, Any]:
+        return {
             "answered_records": answered,
             "coverage": answered / total if total else None,
-            "correct": correct[name] if scored else None,
-            "accuracy": correct[name] / scored if scored else None,
-            "accuracy_95_ci": wilson_interval(correct[name], scored),
+            "correct": correct if scored else None,
+            "accuracy": correct / scored if scored else None,
+            "accuracy_95_ci": wilson_interval(correct, scored),
         }
+
     return {
         "records": total,
         "scored_records": scored,
         "disagreements": disagreements,
-        "policies": policy_summaries,
+        "policies": {
+            "vote_only": policy_summary(vote_answered, vote_correct),
+            "inverse_entropy": policy_summary(entropy_answered, entropy_correct),
+        },
         "comparison": {
-            "scored_disagreements": sum(
-                vote != entropy for _, vote, entropy in scored_pairs
-            ),
+            "scored_disagreements": scored_disagreements,
             "both_correct": both_correct,
-            "vote_only_only_correct": vote_only_only_correct,
-            "inverse_entropy_only_correct": inverse_entropy_only_correct,
+            "vote_only_only_correct": vote_correct - both_correct,
+            "inverse_entropy_only_correct": entropy_correct - both_correct,
             "both_incorrect": both_incorrect,
-            "accuracy_delta": (
-                (correct["inverse_entropy"] - correct["vote_only"]) / scored
-                if scored
-                else None
-            ),
+            "accuracy_delta": (entropy_correct - vote_correct) / scored if scored else None,
         },
     }
 

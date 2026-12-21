@@ -25,6 +25,18 @@ The parser accepts only these documented fields. Any additional field at either 
 aimo3 replay examples/replay_attempts.jsonl
 ```
 
+The CLI summarizes the file in one pass. In Python, pass the reader directly without
+building a list of all attempts:
+
+```python
+from aimo3_inference import read_replay_jsonl, summarize_replay
+
+summary = summarize_replay(read_replay_jsonl("examples/replay_attempts.jsonl"))
+print(summary["comparison"])
+```
+
+The reader still tracks record IDs and line numbers to detect duplicates.
+
 The deterministic JSON summary reports record and scored-record counts, answered-record count,
 coverage rate, correct-selection count, and accuracy for vote-only and inverse-entropy policies. It
 includes a 95% Wilson confidence interval for each policy's accuracy and reports how often their

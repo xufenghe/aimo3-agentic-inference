@@ -7,6 +7,26 @@ from aimo3_inference.replay import read_replay_jsonl, summarize_replay
 
 
 class ReplayTests(unittest.TestCase):
+    def test_summarizes_reader_directly_without_scoring_unlabeled_disagreements(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "replay.jsonl"
+            path.write_text(
+                '{"attempts":[{"answer":0,"mean_entropy":1},{"answer":7,"mean_entropy":0.1}]}\n'
+                '{"expected":0,"attempts":[{"answer":0}]}\n'
+                '{"expected":7,"attempts":[]}\n',
+                encoding="utf-8",
+            )
+            summary = summarize_replay(read_replay_jsonl(path))
+
+        self.assertEqual(summary["records"], 3)
+        self.assertEqual(summary["scored_records"], 2)
+        self.assertEqual(summary["disagreements"], 1)
+        self.assertEqual(summary["comparison"]["scored_disagreements"], 0)
+        self.assertEqual(summary["comparison"]["both_incorrect"], 1)
+        for policy in summary["policies"].values():
+            self.assertEqual(policy["coverage"], 2 / 3)
+            self.assertEqual(policy["accuracy"], 0.5)
+
     def test_compares_ties_missing_answers_and_infinite_entropy(self) -> None:
         records = self._read(
             [

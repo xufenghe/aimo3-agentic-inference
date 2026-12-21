@@ -86,7 +86,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "demo":
             return _demo()
         if args.command == "replay":
-            print(json.dumps(summarize_replay(list(read_replay_jsonl(args.fixtures))), indent=2))
+            print(json.dumps(summarize_replay(read_replay_jsonl(args.fixtures)), indent=2))
             return 0
         if args.command == "doctor":
             return _doctor(args)
