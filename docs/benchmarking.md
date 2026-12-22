@@ -14,7 +14,8 @@ Use one JSON object per line:
 
 Pass a filename to `--output` (e.g. `outputs/results.jsonl`), not a directory. The evaluator
 creates missing parent directories but rejects directory targets before inference, even with
-`--overwrite`.
+`--overwrite`. Without `--overwrite`, an existing output path stops evaluation before
+inference, even if it is a symbolic link whose target is missing.
 
 An empty or blank-line-only dataset is valid: it produces an empty results file and reports
 zero records, with `null` accuracy and coverage. Runtime settings are still checked. Invalid

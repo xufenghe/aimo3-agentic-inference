@@ -194,7 +194,8 @@ def _evaluate(args: argparse.Namespace) -> int:
     # abspath strips trailing separators even when the directory does not exist.
     if os.path.basename(args.output) in ("", ".", "..") or os.path.isdir(output_path):
         raise ValueError(f"output must be a file, not a directory: {args.output}")
-    if os.path.exists(output_path) and not args.overwrite:
+    # A dangling symlink still occupies the name needed by os.link at publication.
+    if not args.overwrite and os.path.lexists(output_path):
         raise ValueError(
             f"output already exists: {args.output}; pass --overwrite to replace it"
         )
