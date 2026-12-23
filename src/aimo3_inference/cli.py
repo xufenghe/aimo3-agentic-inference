@@ -201,6 +201,10 @@ def _evaluate(args: argparse.Namespace) -> int:
         )
     runtime = _runtime_from_args(args)
     dataset_sha256 = _sha256_file(dataset_path)
+    # A bad final row would discard the entire run. Validate without caching all prompts.
+    for _ in read_jsonl(dataset_path):
+        pass
+
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     fd, temporary_path = tempfile.mkstemp(
         prefix=f".{os.path.basename(output_path)}.", suffix=".tmp", dir=os.path.dirname(output_path)

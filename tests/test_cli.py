@@ -250,6 +250,39 @@ class EvaluateOutputTests(unittest.TestCase):
                 },
             )
 
+    def test_rejects_late_dataset_errors_before_solving(self) -> None:
+        cases = (
+            ('{"id":"two","problem":"2+2","answer":"invalid"}', "answer must be"),
+            ('{"id":"one","problem":"2+2"}', "duplicate id"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "problems.jsonl"
+            output = Path(directory) / "results.jsonl"
+            output.write_bytes(b"previous results\n")
+            for last_row, message in cases:
+                with self.subTest(last_row=last_row):
+                    dataset.write_text(
+                        '{"id":"one","problem":"1+1"}\n\n' + last_row + "\n", encoding="utf-8"
+                    )
+                    stdout, stderr = StringIO(), StringIO()
+                    with (
+                        patch(
+                            "aimo3_inference.cli._solve_record",
+                            return_value=SolveOutcome(2, 1, False, ()),
+                        ) as solve,
+                        redirect_stdout(stdout),
+                        redirect_stderr(stderr),
+                    ):
+                        status = main([
+                            "evaluate", str(dataset), "--output", str(output), "--overwrite",
+                        ])
+
+                    self.assertEqual(status, 2)
+                    self.assertIn(f"problems.jsonl:3: {message}", stderr.getvalue())
+                    solve.assert_not_called()
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertEqual(output.read_bytes(), b"previous results\n")
+
     def test_failed_evaluation_preserves_existing_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -257,15 +290,16 @@ class EvaluateOutputTests(unittest.TestCase):
             output = root / "results.jsonl"
             dataset.write_text(
                 '{"id":"one","problem":"1+1","answer":2}\n'
-                '{"id":"two","problem":"2+2","answer":"invalid"}\n',
+                '{"id":"two","problem":"2+2","answer":4}\n',
                 encoding="utf-8",
             )
             output.write_text("previous results\n", encoding="utf-8")
             args = self._args(dataset, output, overwrite=True)
 
             with patch(
-                "aimo3_inference.cli._solve_record", return_value=SolveOutcome(2, 1, False, ())
-            ), self.assertRaisesRegex(ValueError, "answer must be"):
+                "aimo3_inference.cli._solve_record",
+                side_effect=[SolveOutcome(2, 1, False, ()), ValueError("model failed")],
+            ), self.assertRaisesRegex(ValueError, "model failed"):
                 _evaluate(args)
 
             self.assertEqual(output.read_text(encoding="utf-8"), "previous results\n")

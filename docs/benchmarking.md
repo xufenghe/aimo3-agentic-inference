@@ -12,6 +12,10 @@ Use one JSON object per line:
 
 `id` must be unique within the file, and `answer` may be omitted for blind inference. Keep private or licensed datasets outside the repository; `data/` is ignored by Git.
 
+`aimo3 evaluate` validates the entire JSONL file before the first model request. A duplicate
+ID or invalid answer even on the last line fails the run without spending inference time or
+replacing existing results. The evaluator rereads the file rather than caching all prompts.
+
 Pass a filename to `--output` (e.g. `outputs/results.jsonl`), not a directory. The evaluator
 creates missing parent directories but rejects directory targets before inference, even with
 `--overwrite`. Without `--overwrite`, an existing output path stops evaluation before
