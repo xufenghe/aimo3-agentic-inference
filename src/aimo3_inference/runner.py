@@ -10,7 +10,7 @@ from typing import Any
 from .answers import extract_boxed_integer
 from .backends.base import ChatBackend
 from .config import DEFAULT_SYSTEM_PROMPT, TOOL_FREE_SYSTEM_PROMPT, MathRunnerConfig
-from .entropy import mean_token_entropy
+from .entropy import TokenEntropyAccumulator
 from .models import AttemptContext, AttemptResult, ChatCompletion, ToolCall
 from .tools.python_subprocess import LocalPythonTool
 
@@ -49,7 +49,7 @@ class ToolAugmentedMathRunner:
                 ),
             },
         ]
-        token_logprobs: list[dict[str, float]] = []
+        entropy = TokenEntropyAccumulator()
         python_calls = 0
         python_errors = 0
         generated_tokens = 0
@@ -86,8 +86,8 @@ class ToolAugmentedMathRunner:
                     reasoning_effort=self.config.reasoning_effort,
                 )
                 completion_received = time.monotonic()
-                token_logprobs.extend(completion.token_logprobs)
                 generated_tokens += self._completion_tokens(completion)
+                entropy.update(completion.token_logprobs)
                 if context.stop_event.is_set():
                     finish_reason = "cancelled"
                     break
@@ -110,8 +110,10 @@ class ToolAugmentedMathRunner:
                     break
 
                 messages.append(self._assistant_message(completion))
+                tool_calls = completion.tool_calls
+                del completion  # Release logprob rows before tool execution and the next request.
                 stop_tool_loop = False
-                for call in completion.tool_calls:
+                for call in tool_calls:
                     remaining = context.deadline - time.monotonic()
                     if context.stop_event.is_set():
                         finish_reason = "cancelled"
@@ -143,7 +145,7 @@ class ToolAugmentedMathRunner:
             return AttemptResult(
                 attempt_id=context.attempt_id,
                 answer=answer,
-                mean_entropy=mean_token_entropy(token_logprobs),
+                mean_entropy=entropy.mean,
                 python_calls=python_calls,
                 python_errors=python_errors,
                 generated_tokens=generated_tokens,
@@ -154,7 +156,7 @@ class ToolAugmentedMathRunner:
             return AttemptResult(
                 attempt_id=context.attempt_id,
                 answer=None,
-                mean_entropy=mean_token_entropy(token_logprobs),
+                mean_entropy=entropy.mean,
                 python_calls=python_calls,
                 python_errors=python_errors,
                 generated_tokens=generated_tokens,

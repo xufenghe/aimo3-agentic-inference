@@ -179,6 +179,35 @@ class ToolAugmentedMathRunnerTests(unittest.TestCase):
                 self.assertEqual(second_messages[-1]["role"], "tool")
                 self.assertIn("42", second_messages[-1]["content"])
 
+    def test_entropy_survives_backend_buffer_reuse_across_tool_rounds(self) -> None:
+        row = {"a": -1.0, "b": -1.0}
+
+        def complete(**kwargs):
+            if kwargs["tools"]:
+                return ChatCompletion(
+                    text="",
+                    tool_calls=(ToolCall("call-1", "execute_python", '{"code":"print(42)"}'),),
+                    token_logprobs=(row, {}, {"masked": -float("inf")}),
+                )
+            row.clear()
+            row["42"] = 0.0
+            return ChatCompletion(text=r"\boxed{42}", token_logprobs=(row, {"end": 0.0}))
+
+        backend = _ToolThenAnswerBackend()
+        runner = ToolAugmentedMathRunner(
+            problem="What is 6 times 7?",
+            backend=backend,
+            config=MathRunnerConfig(model="test-model", max_tool_rounds=1),
+            python_tool=_RecordingPythonTool(),
+        )
+        with patch.object(backend, "complete", side_effect=complete):
+            result = runner(AttemptContext(0, time.monotonic() + 3, Event()))
+
+        self.assertEqual(result.answer, 42)
+        # One 1-bit token, then two 0-bit tokens. Unusable rows count only toward usage.
+        self.assertEqual(result.generated_tokens, 5)
+        self.assertAlmostEqual(result.mean_entropy, 1 / 3)
+
     def test_rejects_ambiguous_or_extra_tool_arguments_before_execution(self) -> None:
         for arguments in (
             '{"code":"print(1)","code":"print(2)"}',

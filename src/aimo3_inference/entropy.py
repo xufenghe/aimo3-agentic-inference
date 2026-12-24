@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from array import array
 from collections.abc import Iterable, Mapping
 
 
@@ -21,9 +22,26 @@ def shannon_entropy_from_logprobs(logprobs: Mapping[object, float]) -> float:
     return -sum(p * math.log2(p) for p in normalized if p > 0)
 
 
+class TokenEntropyAccumulator:
+    """Keep one double per usable token, preserving summation order across rounds."""
+
+    def __init__(self) -> None:
+        self._values = array("d")
+
+    def update(self, rows: Iterable[Mapping[object, float]]) -> None:
+        for row in rows:
+            entropy = shannon_entropy_from_logprobs(row)
+            if math.isfinite(entropy):
+                self._values.append(entropy)
+
+    @property
+    def mean(self) -> float:
+        return sum(self._values) / len(self._values) if self._values else math.inf
+
+
 def mean_token_entropy(rows: Iterable[Mapping[object, float]]) -> float:
     """Return mean finite token entropy, or infinity when no usable rows exist."""
 
-    values = [shannon_entropy_from_logprobs(row) for row in rows if row]
-    finite = [value for value in values if math.isfinite(value)]
-    return sum(finite) / len(finite) if finite else math.inf
+    accumulator = TokenEntropyAccumulator()
+    accumulator.update(rows)
+    return accumulator.mean
