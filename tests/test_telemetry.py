@@ -133,6 +133,7 @@ class JsonlRunWriterTests(unittest.TestCase):
 
         self.assertIsNone(row["prediction"])
         self.assertIsNone(row["correct"])
+        self.assertEqual(row["attempt_errors"], 1)
         self.assertEqual(row["python_errors"], 1)
         self.assertEqual(row["generated_tokens"], 17)
         self.assertNotIn("synthetic private", encoded)

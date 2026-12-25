@@ -46,6 +46,13 @@ class SolveOutcome:
     elapsed_seconds: float = 0.0
     stop_reason: str = "attempts_exhausted"
 
+    @property
+    def attempt_errors(self) -> int:
+        """Count collected attempts that reported an error, not merely a missing answer."""
+        return sum(
+            item.error is not None or item.finish_reason == "error" for item in self.attempts
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class ToolCall:

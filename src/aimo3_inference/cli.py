@@ -216,6 +216,7 @@ def _evaluate(args: argparse.Namespace) -> int:
         elapsed_seconds: list[float] = []
         answered_records = 0
         attempts_completed = 0
+        attempt_errors = 0
         generated_tokens = 0
         python_calls = 0
         python_errors = 0
@@ -227,6 +228,7 @@ def _evaluate(args: argparse.Namespace) -> int:
             elapsed_seconds.append(outcome.elapsed_seconds)
             answered_records += int(outcome.answer is not None)
             attempts_completed += outcome.attempts_completed
+            attempt_errors += outcome.attempt_errors
             generated_tokens += sum(item.generated_tokens for item in outcome.attempts)
             python_calls += sum(item.python_calls for item in outcome.attempts)
             python_errors += sum(item.python_errors for item in outcome.attempts)
@@ -269,6 +271,7 @@ def _evaluate(args: argparse.Namespace) -> int:
                     round(median(elapsed_seconds), 6) if elapsed_seconds else None
                 ),
                 "attempts_completed": attempts_completed,
+                "attempt_errors": attempt_errors,
                 "generated_tokens": generated_tokens,
                 "python_calls": python_calls,
                 "python_errors": python_errors,
@@ -318,6 +321,7 @@ def _outcome_json(outcome: SolveOutcome) -> str:
         {
             "answer": outcome.answer,
             "attempts_completed": outcome.attempts_completed,
+            "attempt_errors": outcome.attempt_errors,
             "stopped_early": outcome.stopped_early,
             "stop_reason": outcome.stop_reason,
             "elapsed_seconds": round(outcome.elapsed_seconds, 6),

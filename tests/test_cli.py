@@ -42,6 +42,7 @@ class OutcomeJsonTests(unittest.TestCase):
         self.assertEqual(payload["generated_tokens"], 200)
         self.assertEqual(payload["python_calls"], 3)
         self.assertEqual(payload["python_errors"], 1)
+        self.assertEqual(payload["attempt_errors"], 0)
 
 
 class DoctorTests(unittest.TestCase):
@@ -77,6 +78,39 @@ class DoctorTests(unittest.TestCase):
 
 
 class EvaluateOutputTests(unittest.TestCase):
+    def test_counts_attempt_errors_without_logging_backend_details(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "problems.jsonl"
+            output = Path(directory) / "results.jsonl"
+            dataset.write_text('{"problem":"1+1","answer":2}\n' * 3, encoding="utf-8")
+            stdout = StringIO()
+            failure = RuntimeError("private backend detail")
+            with (
+                patch(
+                    "aimo3_inference.cli.OpenAICompatibleBackend.complete",
+                    side_effect=[
+                        failure, ChatCompletion(text=r"\boxed{2}"),
+                        failure, ChatCompletion(text="", finish_reason="error"),
+                        ChatCompletion(text="unboxed"), ChatCompletion(text="unboxed"),
+                    ],
+                ),
+                redirect_stdout(stdout),
+            ):
+                status = main([
+                    "evaluate", str(dataset), "--output", str(output),
+                    "--attempts", "2", "--workers", "1", "--early-stop", "2",
+                ])
+            self.assertEqual(status, 0)
+            log = output.read_text(encoding="utf-8")
+            rows = [json.loads(line) for line in log.splitlines()]
+            summary = json.loads(stdout.getvalue().splitlines()[-1])
+
+        self.assertEqual([row["prediction"] for row in rows], [2, None, None])
+        self.assertEqual([row["attempt_errors"] for row in rows], [1, 2, 0])
+        self.assertEqual(summary["attempt_errors"], 3)
+        self.assertEqual(summary["python_errors"], 0)
+        self.assertNotIn("private backend detail", log + stdout.getvalue())
+
     def test_reported_python_availability_matches_the_model_request(self) -> None:
         cases = (
             ([], True),
@@ -145,6 +179,7 @@ class EvaluateOutputTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"")
             summary = json.loads(stdout.getvalue())
             self.assertEqual(summary["records"], 0)
+            self.assertEqual(summary["attempt_errors"], 0)
             self.assertIsNone(summary["accuracy"])
             self.assertIsNone(summary["coverage"])
 

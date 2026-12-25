@@ -63,6 +63,13 @@ the JSONL field does not emit the non-standard `Infinity` token.
 
 ### Usage and timing boundaries
 
+`attempt_errors` counts collected attempts with an error detail or an explicit `error`
+finish reason. The `solve` output, evaluation JSONL rows, and evaluation summary report
+the count without logging exception text. A missing boxed answer alone does not count.
+For example, if one request fails and a second returns the correct answer, the record
+is correct with one attempt error. `python_errors` counts failed tool calls separately;
+an attempt can recover from a tool failure.
+
 `generated_tokens`, `python_calls`, and `python_errors` sum only the attempt results collected in
 `SolveOutcome.attempts`. When consensus or a deadline ends the solve, in-flight work may finish
 later; its usage is not backfilled into the returned outcome or published summary. These are

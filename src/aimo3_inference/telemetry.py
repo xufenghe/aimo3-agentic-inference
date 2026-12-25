@@ -25,6 +25,7 @@ class JsonlRunWriter:
             "expected": problem.answer,
             "correct": outcome.answer == problem.answer if problem.answer is not None else None,
             "attempts_completed": outcome.attempts_completed,
+            "attempt_errors": outcome.attempt_errors,
             "stopped_early": outcome.stopped_early,
             "stop_reason": outcome.stop_reason,
             "elapsed_seconds": round(outcome.elapsed_seconds, 6),
