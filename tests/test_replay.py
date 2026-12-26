@@ -3,10 +3,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from aimo3_inference.replay import read_replay_jsonl, summarize_replay
+from aimo3_inference.models import AttemptResult
+from aimo3_inference.replay import ReplayRecord, read_replay_jsonl, summarize_replay
 
 
 class ReplayTests(unittest.TestCase):
+    def test_both_policies_ignore_answers_from_failed_attempts(self) -> None:
+        attempts = (
+            AttemptResult(0, 7, 0.1, error="verification failed"),
+            AttemptResult(1, 7, 0.1, finish_reason="error"),
+            AttemptResult(2, 42, 0.5),
+        )
+        summary = summarize_replay([ReplayRecord("failed", attempts, expected=42)])
+
+        for name, policy in summary["policies"].items():
+            with self.subTest(policy=name):
+                self.assertEqual(policy["correct"], 1)
+
     def test_summarizes_reader_directly_without_scoring_unlabeled_disagreements(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "replay.jsonl"

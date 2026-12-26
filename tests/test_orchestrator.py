@@ -87,6 +87,25 @@ class InferenceOrchestratorTests(unittest.TestCase):
         outcome = solver.solve(runner, deadline=time.monotonic() + 2)
         self.assertEqual(outcome.answer, 9)
 
+    def test_reported_errors_cannot_trigger_consensus_or_win_the_vote(self) -> None:
+        attempts = (
+            AttemptResult(0, 7, error="verification failed"),
+            AttemptResult(1, 7, finish_reason="error"),
+            AttemptResult(2, 42, python_calls=2, python_errors=1),
+        )
+        solver = InferenceOrchestrator(
+            SolverConfig(attempts=3, workers=1, early_stop=2, minimum_completed=3)
+        )
+        outcome = solver.solve(
+            lambda context: attempts[context.attempt_id], deadline=time.monotonic() + 2
+        )
+
+        self.assertEqual(outcome.attempts, attempts)
+        self.assertEqual(outcome.attempt_errors, 2)
+        self.assertEqual(outcome.stop_reason, "attempts_exhausted")
+        self.assertEqual(outcome.answer, 42)
+        self.assertEqual([item.answer for item in outcome.candidates], [42])
+
     def test_excludes_attempt_answers_outside_the_configured_range(self) -> None:
         def runner_for(answer: object):
             def runner(context: AttemptContext) -> AttemptResult:

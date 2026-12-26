@@ -40,6 +40,10 @@ not `temperature=False`.
   deadlines raise `ValueError` before worker threads start.
 - Only integer answers inside the configured `SolverConfig` bounds may enter consensus, including
   when an application supplies a custom attempt runner instead of the boxed-integer parser.
+- Attempts with an error detail or an `error` finish reason count as completed but cast no
+  vote toward early stopping or final selection, even if a custom runner supplies an answer.
+  Both replay policies ignore these votes too. A recovered Python tool error is not an
+  attempt failure.
 - Responses that request a tool cannot contribute an answer until a later tool-free response.
 - Tool calls are executed only when the finish reason is `tool_calls`, `stop`, or omitted.
   Interrupted, filtered, and unrecognized finish reasons stop the attempt without running tools.

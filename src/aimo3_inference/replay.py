@@ -100,7 +100,9 @@ def summarize_replay(records: Iterable[ReplayRecord]) -> dict[str, Any]:
 
 
 def _select_vote_only(attempts: Sequence[AttemptResult]) -> int | None:
-    counts = Counter(attempt.answer for attempt in attempts if attempt.answer is not None)
+    counts = Counter(
+        item.answer for item in attempts if item.answer is not None and not item.has_error
+    )
     if not counts:
         return None
     most_votes = max(counts.values())

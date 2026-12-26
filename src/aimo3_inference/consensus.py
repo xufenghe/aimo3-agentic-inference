@@ -26,7 +26,7 @@ class InverseEntropyConsensus:
     def rank(self, attempts: Iterable[AttemptResult]) -> tuple[CandidateScore, ...]:
         grouped: dict[int, list[float]] = defaultdict(list)
         for attempt in attempts:
-            if attempt.answer is not None:
+            if attempt.answer is not None and not attempt.has_error:
                 grouped[attempt.answer].append(attempt.mean_entropy)
 
         candidates = []

@@ -27,6 +27,11 @@ class AttemptResult:
     finish_reason: str = "completed"
     error: str | None = None
 
+    @property
+    def has_error(self) -> bool:
+        """An attempt-level failure, not a recoverable Python tool error."""
+        return self.error is not None or self.finish_reason == "error"
+
 
 @dataclass(frozen=True, slots=True)
 class CandidateScore:
@@ -49,9 +54,7 @@ class SolveOutcome:
     @property
     def attempt_errors(self) -> int:
         """Count collected attempts that reported an error, not merely a missing answer."""
-        return sum(
-            item.error is not None or item.finish_reason == "error" for item in self.attempts
-        )
+        return sum(item.has_error for item in self.attempts)
 
 
 @dataclass(frozen=True, slots=True)

@@ -76,9 +76,7 @@ class InferenceOrchestrator:
                         )
                     completed.append(result)
 
-                counts = Counter(
-                    item.answer for item in completed if self._answer_is_in_range(item)
-                )
+                counts = Counter(item.answer for item in completed if self._can_vote(item))
                 if (
                     len(completed) >= self.config.minimum_completed
                     and counts
@@ -93,9 +91,7 @@ class InferenceOrchestrator:
                 future.cancel()
             pool.shutdown(wait=False, cancel_futures=True)
 
-        candidates = self.selector.rank(
-            item for item in completed if self._answer_is_in_range(item)
-        )
+        candidates = self.selector.rank(item for item in completed if self._can_vote(item))
         return SolveOutcome(
             answer=candidates[0].answer if candidates else None,
             attempts_completed=len(completed),
@@ -106,10 +102,11 @@ class InferenceOrchestrator:
             stop_reason=stop_reason,
         )
 
-    def _answer_is_in_range(self, result: AttemptResult) -> bool:
+    def _can_vote(self, result: AttemptResult) -> bool:
         answer = result.answer
         return (
-            not isinstance(answer, bool)
+            not result.has_error
+            and not isinstance(answer, bool)
             and isinstance(answer, int)
             and self.config.min_answer <= answer <= self.config.max_answer
         )
