@@ -63,6 +63,12 @@ the JSONL field does not emit the non-standard `Infinity` token.
 
 ### Usage and timing boundaries
 
+`early_stop_records` counts problems where the solver reached consensus before collecting
+all configured attempts. It equals the number of JSONL rows with `stopped_early: true`.
+The CLI prints the same flag for each problem. Agreement on the last attempt counts
+toward `stop_reasons.consensus` but not `early_stop_records`. Deadlines do not count as
+early stops either. An early return does not prove that the server stopped computing.
+
 `attempt_errors` counts collected attempts with an error detail or an explicit `error`
 finish reason. The `solve` output, evaluation JSONL rows, and evaluation summary report
 the count without logging exception text. A missing boxed answer alone does not count.

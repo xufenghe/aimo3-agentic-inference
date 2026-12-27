@@ -78,6 +78,32 @@ class DoctorTests(unittest.TestCase):
 
 
 class EvaluateOutputTests(unittest.TestCase):
+    def test_consensus_on_the_last_attempt_is_not_an_early_stop(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            dataset = Path(directory) / "problems.jsonl"
+            output = Path(directory) / "results.jsonl"
+            dataset.write_text('{"problem":"1+1","answer":2}\n', encoding="utf-8")
+            stdout = StringIO()
+            with (
+                patch(
+                    "aimo3_inference.cli.OpenAICompatibleBackend.complete",
+                    return_value=ChatCompletion(text=r"\boxed{2}"),
+                ),
+                redirect_stdout(stdout),
+            ):
+                status = main([
+                    "evaluate", str(dataset), "--output", str(output),
+                    "--attempts", "2", "--early-stop", "2",
+                ])
+            self.assertEqual(status, 0)
+            row = json.loads(output.read_text(encoding="utf-8"))
+            progress, summary = map(json.loads, stdout.getvalue().splitlines())
+
+        self.assertEqual(summary["stop_reasons"], {"consensus": 1})
+        self.assertEqual(summary["early_stop_records"], 0)
+        self.assertIs(progress["stopped_early"], False)
+        self.assertIs(row["stopped_early"], False)
+
     def test_counts_attempt_errors_without_logging_backend_details(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             dataset = Path(directory) / "problems.jsonl"
@@ -179,6 +205,7 @@ class EvaluateOutputTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"")
             summary = json.loads(stdout.getvalue())
             self.assertEqual(summary["records"], 0)
+            self.assertEqual(summary["early_stop_records"], 0)
             self.assertEqual(summary["attempt_errors"], 0)
             self.assertIsNone(summary["accuracy"])
             self.assertIsNone(summary["coverage"])
@@ -249,7 +276,10 @@ class EvaluateOutputTests(unittest.TestCase):
             ):
                 self.assertEqual(_evaluate(args), 0)
 
-            summary = json.loads(stdout.getvalue().splitlines()[-1])
+            first, second, summary = map(json.loads, stdout.getvalue().splitlines())
+            self.assertIs(first["stopped_early"], True)
+            self.assertIs(second["stopped_early"], False)
+            self.assertEqual(summary["early_stop_records"], 1)
             self.assertEqual(summary["records"], 2)
             self.assertEqual(summary["scored_records"], 2)
             self.assertEqual(summary["accuracy"], 0.5)

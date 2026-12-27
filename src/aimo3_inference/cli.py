@@ -215,6 +215,7 @@ def _evaluate(args: argparse.Namespace) -> int:
         rows: list[tuple[int | None, int | None]] = []
         elapsed_seconds: list[float] = []
         answered_records = 0
+        early_stop_records = 0
         attempts_completed = 0
         attempt_errors = 0
         generated_tokens = 0
@@ -227,6 +228,7 @@ def _evaluate(args: argparse.Namespace) -> int:
             rows.append((outcome.answer, record.answer))
             elapsed_seconds.append(outcome.elapsed_seconds)
             answered_records += int(outcome.answer is not None)
+            early_stop_records += int(outcome.stopped_early)
             attempts_completed += outcome.attempts_completed
             attempt_errors += outcome.attempt_errors
             generated_tokens += sum(item.generated_tokens for item in outcome.attempts)
@@ -240,6 +242,7 @@ def _evaluate(args: argparse.Namespace) -> int:
                         "prediction": outcome.answer,
                         "expected": record.answer,
                         "stop_reason": outcome.stop_reason,
+                        "stopped_early": outcome.stopped_early,
                     }
                 )
             )
@@ -276,6 +279,7 @@ def _evaluate(args: argparse.Namespace) -> int:
                 "python_calls": python_calls,
                 "python_errors": python_errors,
                 "stop_reasons": dict(sorted(stop_reasons.items())),
+                "early_stop_records": early_stop_records,
                 "dataset_sha256": dataset_sha256,
                 "configuration": {
                     "model": args.model,
