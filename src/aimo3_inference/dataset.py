@@ -113,4 +113,9 @@ def _parse_identifier(value: Any, *, prefix: str) -> str:
     identifier = str(value)
     if not identifier.strip():
         raise ValueError(f"{prefix}: id must be a non-empty string or integer")
+    # JSON escapes can introduce lone surrogates even in a valid UTF-8 input file.
+    try:
+        identifier.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"{prefix}: id must be encodable as UTF-8") from exc
     return identifier

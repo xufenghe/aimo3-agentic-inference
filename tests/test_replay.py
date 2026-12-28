@@ -220,6 +220,12 @@ class ReplayTests(unittest.TestCase):
                 ):
                     self._read([{"id": identifier, "attempts": []}])
 
+    def test_distinguishes_valid_unicode_ids_from_unpaired_surrogates(self) -> None:
+        valid = {"id": "case-\U0001f680", "attempts": []}
+        self.assertEqual(self._read([valid])[0].id, valid["id"])
+        with self.assertRaisesRegex(ValueError, r"replay\.jsonl:2: id must be encodable as UTF-8"):
+            self._read([valid, {"id": "case-\ud800", "attempts": []}])
+
     def test_accepts_zero_and_defaults_missing_id_to_line_number(self) -> None:
         records = self._read(
             [
