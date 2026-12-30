@@ -20,6 +20,36 @@ class ReplayTests(unittest.TestCase):
             with self.subTest(policy=name):
                 self.assertEqual(policy["correct"], 1)
 
+    def test_jsonl_failed_answers_do_not_count_for_votes_or_coverage(self) -> None:
+        failed = {"answer": 7, "mean_entropy": 0.1, "has_error": True}
+        valid = {"answer": 42, "mean_entropy": 0.5, "has_error": False}
+        records = self._read(
+            [
+                {"expected": 42, "attempts": [failed, failed, valid]},
+                {"expected": 7, "attempts": [failed]},
+            ]
+        )
+        first = records[0].attempts[0]
+        self.assertEqual(first.answer, 7)
+        self.assertTrue(first.has_error)
+        self.assertIsNone(first.error)
+
+        for name, policy in summarize_replay(records)["policies"].items():
+            with self.subTest(policy=name):
+                self.assertEqual(policy["correct"], 1)
+                self.assertEqual(policy["answered_records"], 1)
+
+    def test_rejects_non_boolean_attempt_error_flags(self) -> None:
+        for value in (None, 0, 1, "false"):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, r"replay\.jsonl:1: attempt 1 has_error must be a boolean"
+            ):
+                self._read([{"attempts": [{"answer": 42}, {"has_error": value}]}])
+
+    def test_rejects_raw_error_details_even_on_failed_attempts(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unsupported fields: error"):
+            self._read([{"attempts": [{"has_error": True, "error": "private"}]}])
+
     def test_summarizes_reader_directly_without_scoring_unlabeled_disagreements(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "replay.jsonl"

@@ -17,6 +17,10 @@ Each JSONL row represents one problem but deliberately excludes the problem text
 - `answer` is an integer or `null` when parsing failed.
 - `mean_entropy` is a finite non-negative number representable as a Python float. Use `null`
   when entropy is unavailable or infinite.
+- `has_error` is an optional boolean (default `false`). Copy `AttemptResult.has_error`
+  rather than the error message. Both policies ignore a failed attempt even if it returned
+  an integer, so a case with only failed attempts counts as unanswered. A Python tool
+  error that the attempt recovered from does not by itself set this flag.
 
 The parser accepts only these documented fields. Any additional field at either the record or attempt level is rejected, so replay fixtures do not accidentally retain private problem text, prompts, or model reasoning. In both evaluation datasets and replay fixtures, each field name must be unique within its JSON object: a second `answer` in the same object is an error, not an override.
 

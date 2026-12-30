@@ -127,7 +127,7 @@ def _parse_replay_record(row: Any, *, source: Path, line_number: int) -> ReplayR
             raise ValueError(f"{prefix}: attempt {attempt_id} must be a JSON object")
         _reject_unknown_fields(
             raw_attempt,
-            allowed={"answer", "mean_entropy"},
+            allowed={"answer", "mean_entropy", "has_error"},
             prefix=f"{prefix}: attempt {attempt_id}",
         )
         answer = raw_attempt.get("answer")
@@ -135,7 +135,11 @@ def _parse_replay_record(row: Any, *, source: Path, line_number: int) -> ReplayR
             raise ValueError(f"{prefix}: attempt {attempt_id} answer must be an integer or null")
         raw_entropy = raw_attempt.get("mean_entropy")
         entropy = _parse_mean_entropy(raw_entropy, prefix=f"{prefix}: attempt {attempt_id}")
-        attempts.append(AttemptResult(attempt_id, answer, entropy))
+        has_error = raw_attempt.get("has_error", False)
+        if not isinstance(has_error, bool):
+            raise ValueError(f"{prefix}: attempt {attempt_id} has_error must be a boolean")
+        finish_reason = "error" if has_error else "completed"
+        attempts.append(AttemptResult(attempt_id, answer, entropy, finish_reason=finish_reason))
 
     return ReplayRecord(
         id=_parse_identifier(row.get("id", line_number), prefix=prefix),
