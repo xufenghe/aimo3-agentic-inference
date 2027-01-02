@@ -100,6 +100,7 @@ def _parse_record(row: Any, *, source: Path, line_number: int) -> ProblemRecord:
     answer = row.get("answer")
     if not isinstance(problem, str) or not problem.strip():
         raise ValueError(f"{source}:{line_number}: problem must be a non-empty string")
+    _require_utf8(problem, field="problem", prefix=f"{source}:{line_number}")
     if answer is not None and (isinstance(answer, bool) or not isinstance(answer, int)):
         raise ValueError(f"{source}:{line_number}: answer must be an integer or null")
     return ProblemRecord(id=identifier, problem=problem, answer=answer)
@@ -113,9 +114,13 @@ def _parse_identifier(value: Any, *, prefix: str) -> str:
     identifier = str(value)
     if not identifier.strip():
         raise ValueError(f"{prefix}: id must be a non-empty string or integer")
+    _require_utf8(identifier, field="id", prefix=prefix)
+    return identifier
+
+
+def _require_utf8(value: str, *, field: str, prefix: str) -> None:
     # JSON escapes can introduce lone surrogates even in a valid UTF-8 input file.
     try:
-        identifier.encode("utf-8")
+        value.encode("utf-8")
     except UnicodeEncodeError as exc:
-        raise ValueError(f"{prefix}: id must be encodable as UTF-8") from exc
-    return identifier
+        raise ValueError(f"{prefix}: {field} must be encodable as UTF-8") from exc

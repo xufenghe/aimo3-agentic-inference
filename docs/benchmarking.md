@@ -10,9 +10,10 @@ Use one JSON object per line:
 {"id":"unique-id","problem":"Problem text","answer":42}
 ```
 
-`id` must be unique within the file and be an integer or a nonblank string that can be
-written as UTF-8. Unpaired surrogate escapes in IDs are rejected before inference so that
-writing the results cannot fail on those IDs. Omit `answer` for blind inference.
+`id` must be unique within the file and be an integer or a nonblank string. `problem`
+must be a nonblank string. Both fields must be encodable as UTF-8 after JSON decoding.
+The evaluator rejects unpaired surrogate escapes in either field before inference;
+valid pairs such as `\ud835\udc65` (𝑥) are accepted. Omit `answer` for blind inference.
 Keep private or licensed datasets outside the repository; `data/` is ignored by Git.
 
 `aimo3 evaluate` validates the entire JSONL file before the first model request. A duplicate

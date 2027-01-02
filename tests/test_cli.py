@@ -321,6 +321,8 @@ class EvaluateOutputTests(unittest.TestCase):
             ('{"id":"one","problem":"2+2"}', "duplicate id"),
             (r'{"id":"bad\ud800","problem":"2+2"}', "id must be encodable as UTF-8"),
             (r'{"id":"bad\udfff","problem":"2+2"}', "id must be encodable as UTF-8"),
+            (r'{"problem":"2+\ud800"}', "problem must be encodable as UTF-8"),
+            (r'{"problem":"\udfff+2"}', "problem must be encodable as UTF-8"),
         )
         with tempfile.TemporaryDirectory() as directory:
             dataset = Path(directory) / "problems.jsonl"

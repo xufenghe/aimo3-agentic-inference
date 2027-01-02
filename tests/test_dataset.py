@@ -21,6 +21,14 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(records[2].answer, None)
         self.assertEqual(accuracy([(42, 42), (8, 7), (3, None)]), 0.5)
 
+    def test_accepts_paired_surrogates_in_problem_text(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "problems.jsonl"
+            path.write_text(r'{"problem":"\ud835\udc65 + 1 = 3"}', encoding="utf-8")
+            (record,) = read_jsonl(path)
+
+        self.assertEqual(record.problem, "𝑥 + 1 = 3")
+
     def test_rejects_non_integer_answer(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bad.jsonl"
